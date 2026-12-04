@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="身長制限">
+<meta name="theme-color" content="#fbf7ef">
+<title>身長制限</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{
+  --bg:#fbf7ef; --panel:#ffffff; --ink:#1d1b2e; --muted:#7b7486; --line:#e8e1d4;
+  --warn:#e63946; --sign:#ffd23f; --ol:#1d1b2e;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#17161f; --panel:#221f2c; --ink:#f3f0ea; --muted:#a19bad; --line:#353140; --warn:#ff6b6b; }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  -webkit-tap-highlight-color:transparent;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input{font:inherit;color:inherit}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:0 auto;
+  padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+
+/* ===== 数字の段（落ち着いて正確に） ===== */
+.top{padding:10px 16px 10px}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted);gap:8px}
+.who{display:flex;align-items:center;gap:6px;color:var(--ink);font-weight:800;letter-spacing:.08em;font-size:14px}
+.who .face{display:inline-flex;width:28px;height:24px;border-radius:6px;background:#bfe6fb;overflow:hidden;align-items:flex-end;justify-content:center}
+.big{display:flex;justify-content:space-between;align-items:flex-end;margin-top:4px}
+.lbl{font-size:11px;color:var(--muted);letter-spacing:.1em}
+.used{font-variant-numeric:tabular-nums;font-size:40px;font-weight:900;line-height:1;letter-spacing:-.02em}
+.r{text-align:right}
+.rest{font-variant-numeric:tabular-nums;font-size:24px;font-weight:800;line-height:1.1}
+.rest.over{color:var(--warn)}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:8px 0 6px}
+.bar i{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#3bceac,#ffd23f 60%,#f78c38 80%,#e63946);background-size:calc(100vw - 32px) 100%;transition:width .9s cubic-bezier(.2,.7,.2,1)}
+.stats{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;gap:6px}
+.stats b{color:var(--ink);font-weight:700}
+
+/* ===== 劇場（にぎやか） ===== */
+#stage{position:relative;flex:1;min-height:200px;overflow:hidden;background:#c8ecff;border-top:2.5px solid var(--ol);border-bottom:2.5px solid var(--ol)}
+#scene{position:absolute;inset:0;width:100%;height:100%;display:block}
+#bubble{position:absolute;z-index:2;left:10px;bottom:60px;max-width:82%;background:#fff;color:#1d1b2e;border:2.5px solid var(--ol);
+  border-radius:16px;padding:6px 12px 7px;font-size:14px;font-weight:700;line-height:1.4;box-shadow:3px 3px 0 var(--ol);text-wrap:balance}
+#bubble::after{content:"";position:absolute;left:var(--tail,22px);bottom:-9px;width:14px;height:14px;background:#fff;
+  border-right:2.5px solid var(--ol);border-bottom:2.5px solid var(--ol);transform:rotate(45deg)}
+#bubble.notail::after{display:none}
+#bubble b{display:block;font-size:10px;letter-spacing:.12em;color:#7b7486;font-weight:800}
+#bubble.staff{background:#ffd23f}
+#bubble.staff::after{background:#ffd23f}
+#bubble[hidden]{display:none}
+#bubble.pop{animation:bpop .25s ease-out}
+@keyframes bpop{from{transform:scale(.85)}}
+#limitHint{position:absolute;z-index:1;right:10px;top:12px;font-size:11px;font-weight:800;color:#fff;background:#e63946;
+  border:2px solid var(--ol);border-radius:999px;padding:2px 8px}
+#pops{position:absolute;inset:0;pointer-events:none;z-index:3}
+.popf{position:absolute;left:var(--px,50%);top:var(--py,38%);transform:translateX(-50%);white-space:nowrap;font-size:22px;font-weight:900;color:#fff;
+  -webkit-text-stroke:2px #1d1b2e;paint-order:stroke fill;animation:popf 1.3s ease-out forwards}
+.popf.neg{color:#9ad8ff}
+@keyframes popf{0%{transform:translate(-50%,10px) scale(.6);opacity:0}15%{transform:translate(-50%,0) scale(1.15);opacity:1}30%{transform:translate(-50%,0) scale(1)}100%{transform:translate(-50%,-50px);opacity:0}}
+#skip{position:absolute;z-index:3;right:10px;bottom:10px;font-size:11px;font-weight:700;color:#1d1b2e;background:rgba(255,255,255,.8);border-radius:999px;padding:3px 9px}
+#pushBox{position:absolute;z-index:4;right:12px;bottom:12px;display:flex;flex-direction:column;align-items:center;gap:6px;
+  background:#c9c9d6;border:2.5px solid var(--ol);border-radius:10px;padding:10px 10px 8px;box-shadow:3px 3px 0 var(--ol)}
+#pushBox[hidden]{display:none}
+#rideBtn{width:62px;height:62px;border-radius:50%;background:#8d8d99;border:2.5px solid var(--ol);display:flex;align-items:center;justify-content:center;padding:0}
+#rideBtn .knob{width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8a8a,#e63946 45%,#a4161a);border:2.5px solid var(--ol);
+  box-shadow:0 5px 0 #6b0f12;transform:translateY(-4px);transition:transform .06s,box-shadow .06s}
+#rideBtn:active .knob{transform:translateY(0);box-shadow:0 1px 0 #6b0f12}
+#pushBox .plate{background:linear-gradient(#fbfbf7,#dcdcd4);border:1.5px solid var(--ol);border-radius:3px;padding:2px 12px 3px;font-size:15px;font-weight:900;line-height:1.2;text-align:center;color:#1d1b2e;letter-spacing:.08em;box-shadow:inset 0 -1px 0 rgba(0,0,0,.15)}
+@keyframes wob{50%{transform:translateX(-50%) rotate(2deg) scale(1.03)}}
+
+/* キャラクターの動き（CSSのみ・普段は再描画しない） */
+.k-breathe,.k-drip path,.k-soul,.spin{transform-box:fill-box}
+.k-breathe{transform-origin:50% 100%;animation:breathe 3s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.01,.99)}}
+.k-drip path{transform-origin:50% 0;animation:drip 1.8s ease-in infinite}
+.k-drip path:nth-child(2){animation-delay:.6s}
+.k-drip path:nth-child(3){animation-delay:1.1s}
+.k-drip path:nth-child(4){animation-delay:.3s}
+.k-drip path:nth-child(5){animation-delay:.9s}
+@keyframes drip{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(220%);opacity:0}}
+.k-soul{transform-origin:50% 100%;animation:soul 4s ease-in-out infinite}
+@keyframes soul{50%{transform:translateY(-6%)}}
+.spin{transform-origin:50% 50%;animation:spin 90s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.still *{animation:none!important}
+@media (prefers-reduced-motion: reduce){ #scene *{animation:none!important} }
+
+/* ===== 入力の段（素早く） ===== */
+#entry{padding:10px 16px 4px;background:var(--bg)}
+.chips{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:2px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.chip:active{border-color:var(--ink)}
+.inrow{display:flex;gap:8px}
+.amt{flex:1;min-width:0;display:flex;align-items:center;gap:4px;border:2.5px solid var(--ink);border-radius:12px;padding:0 12px;background:var(--panel)}
+.amt span{font-weight:800;color:var(--muted)}
+.amt input{flex:1;min-width:0;width:100%;border:0;outline:0;background:none;font-size:24px;font-weight:800;padding:7px 0;font-variant-numeric:tabular-nums}
+#growBtn{flex:none;background:#ef476f;color:#fff;border:2.5px solid var(--ol);border-radius:12px;padding:0 18px;font-weight:900;font-size:16px;box-shadow:3px 3px 0 var(--ol)}
+#growBtn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ol)}
+#growBtn:disabled{opacity:.4}
+.inrow2{display:flex;gap:8px;margin-top:8px}
+.inrow2 input{min-width:0;border:2px solid var(--line);border-radius:10px;background:var(--panel);padding:7px 10px;font-size:16px;outline:0}
+.inrow2 input:focus{border-color:var(--ink)}
+#memo{flex:1}
+#date{flex:none;width:9.6em}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);padding:0 8px 4px}
+.tabs button{padding:10px 0;font-size:13px;font-weight:700;color:var(--muted)}
+.tabs button:active{color:var(--ink)}
+
+/* ===== シート・ダイアログ ===== */
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.panel{width:100%;max-width:520px;max-height:84dvh;background:var(--bg);border-radius:18px 18px 0 0;border:2.5px solid var(--ol);border-bottom:0;
+  display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom);animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px)}}
+.panel header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:2px solid var(--line)}
+.panel h2{font-size:17px;font-weight:900;letter-spacing:.06em}
+.panel .close{font-size:14px;color:var(--muted);padding:4px 8px}
+.pbody{overflow-y:auto;padding:8px 16px 20px}
+.sum{font-size:13px;color:var(--muted);padding:6px 0 10px;line-height:1.7}
+.sum b{color:var(--ink)}
+.item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.item .d{color:var(--muted);font-size:12px;width:5.4em;flex:none;font-variant-numeric:tabular-nums}
+.item .a{font-weight:800;font-variant-numeric:tabular-nums;width:5.2em;flex:none;text-align:right}
+.item .m{flex:1;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .x{flex:none;color:var(--muted);padding:4px 6px;font-size:13px}
+.empty{color:var(--muted);font-size:14px;padding:24px 0;text-align:center}
+.card{display:flex;gap:12px;border:2px solid var(--ol);background:var(--panel);border-radius:14px;padding:12px;margin:10px 0;font-size:13px;line-height:1.65;box-shadow:3px 3px 0 var(--ol)}
+.card .pic{flex:none;width:64px;height:58px;border-radius:10px;background:#bfe6fb;border:2px solid var(--ol);overflow:hidden;display:flex;align-items:flex-end;justify-content:center}
+.card .no{font-weight:900;letter-spacing:.1em;font-size:15px}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:0 10px;margin-top:2px}
+.card dt{color:var(--muted)}
+.card dd{font-variant-numeric:tabular-nums}
+.btn{display:block;width:100%;text-align:left;border:2px solid var(--line);background:var(--panel);border-radius:12px;padding:12px 14px;margin:8px 0;font-size:14px;font-weight:700}
+.btn small{display:block;color:var(--muted);font-size:12px;margin-top:2px;font-weight:500}
+.btn.danger{color:var(--warn)}
+.note{font-size:12px;color:var(--muted);line-height:1.6;margin:8px 0 14px}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:24px}
+.modal[hidden]{display:none}
+.mbox{width:100%;max-width:340px;background:var(--bg);border:2.5px solid var(--ol);border-radius:16px;padding:18px 16px 14px;box-shadow:5px 5px 0 var(--ol)}
+.mbox p{font-size:15px;line-height:1.6;white-space:pre-line;font-weight:600}
+.mbtns{display:flex;gap:8px;margin-top:16px}
+.mbtns button{flex:1;padding:12px 0;border-radius:10px;font-weight:800;font-size:15px}
+#mNo{border:2px solid var(--line);color:var(--muted)}
+#mOk{background:var(--ink);color:var(--bg)}
+#mOk.warn{background:var(--warn);color:#fff}
+.shake{animation:shk .3s}
+@keyframes shk{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="row"><span class="who"><span class="face" id="face"></span><span id="kidNo">1人目</span></span><span id="dayInfo"></span></div>
+    <div class="big">
+      <div><div class="lbl">今期の使用額</div><div class="used" id="used"></div></div>
+      <div class="r"><div class="lbl" id="restLbl">残り</div><div class="rest" id="rest"></div></div>
+    </div>
+    <div class="bar" id="bar"><i id="barFill"></i></div>
+    <div class="stats"><span id="spentInfo"></span><span id="avg"></span><span id="pred"></span></div>
+  </header>
+
+  <main id="stage">
+    <svg id="scene" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"></svg>
+    <div id="bubble"><b id="bWho"></b><span id="bTxt"></span></div>
+    <div id="limitHint">↑ 看板の手 100m</div>
+    <div id="pops"></div>
+    <div id="skip" hidden>タップでスキップ</div>
+    <div id="pushBox" hidden>
+      <button id="rideBtn" type="button" aria-label="1万円を受け取ったら押してください"><span class="knob"></span></button>
+      <div class="plate">1万円</div>
+    </div>
+  </main>
+
+  <form id="entry" autocomplete="off">
+    <div class="chips" id="chips"></div>
+    <div class="inrow">
+      <label class="amt"><span>¥</span><input id="amt" inputmode="numeric" placeholder="0" enterkeyhint="done"></label>
+      <button type="submit" id="growBtn">保存</button>
+    </div>
+    <div class="inrow2">
+      <input id="memo" placeholder="メモ（店など）" maxlength="40" enterkeyhint="done">
+      <input id="date" type="date">
+    </div>
+  </form>
+
+  <nav class="tabs">
+    <button data-sheet="log">今期の記録</button>
+    <button data-sheet="ledger">乗車記録</button>
+    <button data-sheet="settings">設定</button>
+  </nav>
+</div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="panel">
+    <header><h2 id="sheetTitle"></h2><button class="close" id="sheetClose">閉じる</button></header>
+    <div class="pbody" id="sheetBody"></div>
+  </div>
+</div>
+<div class="modal" id="modal" hidden>
+  <div class="mbox" role="dialog" aria-modal="true">
+    <p id="mMsg"></p>
+    <div class="mbtns"><button id="mNo" type="button">やめる</button><button id="mOk" type="button">OK</button></div>
+  </div>
+</div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><path id="trackPath"/></svg>
+
+<script>
+(() => {
+'use strict';
+const LIMIT = 10000;                 // 1万円 = 10000cm = 100m
+const KEY = 'shincho-seigen-v1';
+const $ = s => document.querySelector(s);
+const WD = ['日','月','火','水','木','金','土'];
+const OL = '#1d1b2e';
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+
+/* ================= データ ================= */
+const newKid = (no, carry) => ({ no, carry, start: Date.now(), entries: [], rideAt: null });
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && Array.isArray(s.kids) && s.kids.length) return s;
+  }catch(e){}
+  return { v:1, kids:[newKid(1,0)] };
+}
+let S = load();
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch(e){ notify('記録を保存できませんでした。'); }
+}
+try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
+const cur = () => S.kids[S.kids.length-1];
+const spent = k => k.entries.reduce((a,e)=>a+e.amount,0);
+const height = k => k.carry + spent(k);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+
+/* ================= 表示用 ================= */
+const yen = n => '¥' + Math.round(n).toLocaleString('ja-JP');
+function fmtH(cm){
+  cm = Math.max(0, Math.round(cm));
+  const m = Math.floor(cm/100), c = cm%100;
+  return m ? `${m}m${String(c).padStart(2,'0')}cm` : `${c}cm`;
+}
+function fmtHhtml(cm){
+  cm = Math.max(0, Math.round(cm));
+  const m = Math.floor(cm/100), c = cm%100;
+  return m ? `${m}<small>m</small>${String(c).padStart(2,'0')}<small>cm</small>` : `${c}<small>cm</small>`;
+}
+function dayKey(d){ d = new Date(d); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function md(d){ d = new Date(d); return `${d.getMonth()+1}/${d.getDate()}`; }
+function mdw(key){ const [y,m,d] = key.split('-').map(Number); return `${m}/${d}(${WD[new Date(y,m-1,d).getDay()]})`; }
+function sod(t){ const d = new Date(t); d.setHours(0,0,0,0); return d.getTime(); }
+const daysBetween = (a,b) => Math.round((sod(b)-sod(a))/864e5);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ================= ダイアログ ================= */
+function ask(msg, okLabel = 'OK', opts = {}){
+  return new Promise(res => {
+    const m = $('#modal'), ok = $('#mOk'), no = $('#mNo');
+    $('#mMsg').textContent = msg;
+    ok.textContent = okLabel;
+    ok.classList.toggle('warn', !!opts.warn);
+    no.hidden = !!opts.single;
+    m.hidden = false;
+    const done = v => { m.hidden = true; ok.onclick = no.onclick = m.onclick = null; res(v); };
+    ok.onclick = () => done(true);
+    no.onclick = () => done(false);
+    m.onclick = e => { if (e.target === m) done(false); };
+  });
+}
+const notify = msg => ask(msg, 'OK', { single: true });
+
+/* ================= 段階（顔は真顔のまま、汗と水たまりだけ増える） ================= */
+function fear(cm){
+  const r = cm/LIMIT;
+  if (r >= 1) return 5;
+  if (r >= .95) return 4;
+  if (r >= .8) return 3;
+  if (r >= .5) return 2;
+  if (r >= .3) return 1;
+  return 0;
+}
+const paleOf = cm => clamp((cm/LIMIT - .6) / .4, 0, 1);          // 顔色ゲージ：60%から上から青ざめる
+const puddleOf = cm => clamp((cm/LIMIT - .45) / .55, 0, 1);      // 水たまりゲージ：45%から広がる
+function staffIdle(){
+  const k = cur(), h = height(k);
+  if (h >= LIMIT) return '1万円を受け取ったら、ボタンを押してください。';
+  return `残り ${yen(LIMIT-h)} です。` + (LIMIT-h <= 1500 ? 'まもなくご乗車です。' : '');
+}
+let lastBubble = '';
+function setBubble(who, txt, staff){
+  const key = who + '|' + txt;
+  if (key === lastBubble) return;
+  lastBubble = key;
+  const b = $('#bubble');
+  b.hidden = !txt;
+  if (!txt) return;
+  $('#bWho').textContent = who; $('#bTxt').textContent = txt;
+  b.classList.toggle('staff', !!staff);
+  placeBubble();
+  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+}
+// 吹き出しは係員の頭の上に出す（係員が画面外のときは下に寄せ、しっぽは消す）
+let staffPt = null;
+function placeBubble(){
+  const b = $('#bubble');
+  if (b.hidden) return;
+  const W = stage.clientWidth, Hp = stage.clientHeight;
+  if (!W || !Hp) return;
+  const pb = $('#pushBox');
+  if (!pb.hidden){
+    // 押しボタンが出ているときは、その左側の足もとに置く（顔にかぶせない）
+    b.style.maxWidth = (W - pb.offsetWidth - 34) + 'px';
+    b.style.left = '10px'; b.style.bottom = '12px';
+    b.classList.add('notail');
+    return;
+  }
+  b.style.maxWidth = '';
+  const bw = b.offsetWidth, bh = b.offsetHeight;
+  const on = staffPt && staffPt.x > 4 && staffPt.x < W - 4 && staffPt.y > bh + 24;
+  let bottom = on ? Hp - staffPt.y + 16 : 12;
+  bottom = Math.min(Math.max(bottom, 12), Hp - bh - 8);
+  const left = on ? clamp(staffPt.x - bw + 40, 10, W - bw - 10) : 10;
+  b.style.bottom = bottom + 'px';
+  b.style.left = left + 'px';
+  b.classList.toggle('notail', !on);
+  if (on) b.style.setProperty('--tail', clamp(staffPt.x - left - 9, 12, bw - 30) + 'px');
+}
+const kidBubble = () => setBubble('係員', staffIdle(), true);
+
+/* ================= キャラクターの見た目（係員と同じ画風・老若男女） ================= */
+function rng(a){ return () => { a|=0; a = a+0x6D2B79F5|0; let t = Math.imul(a^a>>>15, 1|a); t = t+Math.imul(t^t>>>7, 61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+const SKIN  = ['#ffdcbc','#f6c69c','#e3a878','#c08055','#8d5a3a'];
+const SHIRT = ['#ef476f','#f78c38','#ffd23f','#3bceac','#0ead69','#3a86ff','#8338ec','#ff5d8f'];
+const PANTS = ['#2b2d42','#3d5a80','#6d597a','#5c4033','#264653'];
+const AGE_NAME = ['子ども','若者','大人'];
+const HAIRS = {
+  0:{ m:['spiky','short','cap'],        f:['pigtails','bob'] },
+  1:{ m:['short','sidepart','cap'],     f:['long','bob','bun'] },
+  2:{ m:['sidepart','short','baldSides','hat'], f:['bob','bun','long','perm'] }
+};
+function lookFor(no){
+  const r = rng(Math.imul(no, 0x9E3779B1) ^ 0x5bd1e995), pick = a => a[Math.floor(r()*a.length)], chance = p => r() < p;
+  r(); r();   // 連番でも偏らないように空回し
+  const age = pick([0,1,1,2,2]), sex = chance(.5) ? 'm' : 'f';
+  const L = {
+    age, sex, hair:pick(HAIRS[age][sex]),
+    hairC: pick(['#2b2118','#5a3825','#c68b59','#f4d35e','#1d1b2e']),
+    skin:pick(SKIN), top:pick(SHIRT), pants:pick(PANTS),
+    shoe:pick(['#f78c38','#ffffff','#3a86ff','#e63946','#ffd23f','#6b4f3a']),
+    capC:pick(['#e63946','#3a86ff','#0ead69','#2b2d42']), hatC:pick(['#6b4f3a','#555b6e','#2b2d42']),
+    glasses: chance([.1,.15,.35][age]),
+    mustache: sex === 'm' && age >= 2 && chance(.5),
+    beard: sex === 'm' && age === 2 && chance(.2),
+    wrinkles: false, blush: age === 0,
+    lipstick: sex === 'f' && age >= 1 && chance(.5),
+    tie: sex === 'm' && (age === 1 || age === 2) && chance(.5),
+    skirt: sex === 'f' && chance(.6),
+    cardigan: age === 2 && chance(.25),
+    cane: false,
+    stripe: age <= 1 && chance(.4)
+  };
+  if (L.cardigan) L.top = pick(['#b5838d','#6d6875','#a3b18a','#e5989b']);
+  return L;
+}
+const STAFF = { age:2, sex:'m', hair:'cap', hairC:'#3b2a20', capC:'#e63946', skin:'#f6c69c', top:'#3a6ea5', pants:'#2b2d42', shoe:'#2b2d42', mustache:true };
+
+// 単位座標（背の高さ=1）で書いたパスを実寸に変換して描く。lvl: -1=係員, 0〜5=汗の段階
+function kidSVG(L, H, lvl, u, id, pale){
+  H = Math.max(H, 0.0001);
+  const f = v => +(v*H).toFixed(4);
+  const d = str => str.replace(/-?\d*\.?\d+/g, m => +(m*H).toFixed(4));
+  const sw = clamp(H/u/40, .8, 3);
+  const swW = sw*u;
+  const O = `stroke="${OL}" stroke-width="${sw}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"`;
+  const E = (cx,cy,rx,ry,fill) => `<ellipse cx="${f(cx)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}" fill="${fill}" ${O}/>`;
+  const P = (str,fill,extra='') => `<path d="${d(str)}" fill="${fill}" ${O} ${extra}/>`;
+  const SP = (str,w=1.3) => `<path d="${d(str)}" fill="none" stroke="${OL}" stroke-width="${sw*w}" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const tube = (str,col,w) => { const p = d(str); return `<path d="${p}" fill="none" stroke="${OL}" stroke-width="${f(w)+2*swW}" stroke-linecap="round"/><path d="${p}" fill="none" stroke="${col}" stroke-width="${f(w)}" stroke-linecap="round"/>`; };
+  const arm = (sx,cx,cy,hx,hy) => tube(`M ${sx} -.5 Q ${cx} ${cy} ${hx} ${hy}`, L.skin, .055) + E(hx,hy,.045,.045,L.skin);
+  const drop = (x,y,s) => `<path d="${d(`M ${x} ${y} C ${x+.6*s} ${y+.8*s} ${x+.6*s} ${y+1.5*s} ${x} ${y+1.5*s} C ${x-.6*s} ${y+1.5*s} ${x-.6*s} ${y+.8*s} ${x} ${y} Z`)}" fill="#9ad8ff" ${O}/>`;
+  const blob = cs => cs.map(([a,b,r]) => `<circle cx="${f(a)}" cy="${f(b)}" r="${f(r)}" fill="${L.hairC}" ${O}/>`).join('') + cs.map(([a,b,r]) => `<circle cx="${f(a)}" cy="${f(b)}" r="${f(r)}" fill="${L.hairC}"/>`).join('');
+  const W = '#fff', hr = L.hair;
+  let s = `<g class="lv${lvl}"><g class="k-breathe">`;
+
+  // 後ろ髪
+  if (hr === 'pigtails') s += E(-.31,-.86,.07,.1,L.hairC) + E(.31,-.86,.07,.1,L.hairC);
+  if (hr === 'long') s += P('M -.28 -.82 Q -.33 -.46 -.25 -.4 L .25 -.4 Q .33 -.46 .28 -.82 Z', L.hairC);
+  if (hr === 'bob')  s += P('M -.3 -.62 Q -.34 -1.03 0 -1.03 Q .34 -1.03 .3 -.62 Q .2 -.6 .2 -.66 L -.2 -.66 Q -.2 -.6 -.3 -.62 Z', L.hairC);
+  if (hr === 'bun')  s += E(0,-1.04,.085,.075,L.hairC);
+  // 脚・靴・体
+  s += P('M -.11 -.27 L -.11 -.05 L -.03 -.05 L -.03 -.27 Z', L.pants);
+  s += P('M .03 -.27 L .03 -.05 L .11 -.05 L .11 -.27 Z', L.pants);
+  s += E(-.09,-.042,.085,.042,L.shoe) + E(.09,-.042,.085,.042,L.shoe);
+  s += P('M -.15 -.56 Q -.18 -.56 -.18 -.5 L -.2 -.27 Q -.2 -.23 -.16 -.23 L .16 -.23 Q .2 -.23 .2 -.27 L .18 -.5 Q .18 -.56 .15 -.56 Z', L.top);
+  if (L.skirt) s += P('M -.19 -.31 L .19 -.31 L .25 -.13 L -.25 -.13 Z', L.pants);
+  if (L.stripe) s += `<path d="${d('M -.19 -.43 L .19 -.43 L .195 -.36 L -.195 -.36 Z')}" fill="#fff" opacity=".5"/>`;
+  if (L.tie) s += P('M -.08 -.56 L 0 -.5 L .08 -.56 Z', '#fff') + P('M -.022 -.52 L .022 -.52 L .032 -.38 L 0 -.34 L -.032 -.38 Z', '#2b2d42');
+  if (L.cardigan) s += SP('M 0 -.55 L 0 -.24', 1) + [-.48,-.4,-.32].map(y => `<circle cx="${f(.03)}" cy="${f(y)}" r="${f(.011)}" fill="${OL}"/>`).join('');
+  // 耳・頭
+  s += E(-.25,-.74,.05,.055,L.skin) + E(.25,-.74,.05,.055,L.skin);
+  s += E(0,-.76,.26,.235,L.skin);
+  if (pale > 0){
+    s += `<clipPath id="hc${id}"><ellipse cx="0" cy="${f(-.76)}" rx="${f(.26)}" ry="${f(.235)}"/></clipPath>`;
+    s += `<rect clip-path="url(#hc${id})" x="${f(-.27)}" y="${f(-1)}" width="${f(.54)}" height="${f(.48*pale)}" fill="#7fc8f8" opacity=".8"/>`;
+    s += `<ellipse cx="0" cy="${f(-.76)}" rx="${f(.26)}" ry="${f(.235)}" fill="none" ${O}/>`;
+  }
+  if (L.wrinkles) s += SP('M -.07 -.92 Q 0 -.94 .07 -.92 M -.05 -.895 Q 0 -.91 .05 -.895', .9);
+  // 前髪・帽子
+  if (hr === 'spiky') s += P('M -.25 -.8 L -.28 -.95 L -.18 -.93 L -.15 -1.06 L -.07 -.98 L 0 -1.1 L .07 -.98 L .15 -1.06 L .18 -.93 L .28 -.95 L .25 -.8 Q .2 -.9 0 -.9 Q -.2 -.9 -.25 -.8 Z', L.hairC);
+  if (hr === 'short') s += P('M -.26 -.78 Q -.28 -1.01 0 -1.01 Q .28 -1.01 .26 -.78 Q .2 -.9 0 -.9 Q -.2 -.9 -.26 -.78 Z', L.hairC);
+  if (hr === 'sidepart') s += P('M -.26 -.76 Q -.29 -1.01 .02 -1.01 Q .29 -1 .26 -.78 Q .14 -.93 -.06 -.89 Q -.2 -.86 -.26 -.76 Z', L.hairC) + SP('M -.06 -1 Q -.04 -.95 -.08 -.9', .8);
+  if (hr === 'baldSides') s += E(-.245,-.8,.045,.075,L.hairC) + E(.245,-.8,.045,.075,L.hairC) + `<ellipse cx="${f(-.08)}" cy="${f(-.95)}" rx="${f(.05)}" ry="${f(.02)}" fill="#fff" opacity=".6"/>` + SP('M 0 -.995 Q .03 -1.06 .07 -1.03', .9);
+  if (hr === 'long' || hr === 'bun') s += P('M -.26 -.8 Q -.27 -1.01 0 -1.01 Q .27 -1.01 .26 -.8 Q .14 -.91 0 -.87 Q -.14 -.91 -.26 -.8 Z', L.hairC);
+  if (hr === 'bob' || hr === 'pigtails') s += P('M -.25 -.85 Q -.25 -1.01 0 -1.01 Q .25 -1.01 .25 -.85 Z', L.hairC);
+  if (hr === 'perm'){ const cs = []; for (let i = -4; i <= 4; i++){ const a = i*.36; cs.push([.24*Math.sin(a), -.79 - .2*Math.cos(a), .075]); } s += blob(cs); }
+  if (hr === 'cap') s += P('M -.25 -.82 Q -.26 -1.04 0 -1.04 Q .26 -1.04 .25 -.82 Z', L.capC) + P('M .02 -.84 Q .24 -.9 .42 -.83 Q .26 -.79 .02 -.81 Z', L.capC) + E(0,-1.04,.025,.02,L.capC);
+  if (hr === 'hat') s += E(-.245,-.8,.045,.07,L.hairC) + E(.245,-.8,.045,.07,L.hairC) +
+                         P('M -.2 -.93 Q -.21 -1.13 0 -1.13 Q .21 -1.13 .2 -.93 Z', L.hatC) +
+                         `<path d="${d('M -.2 -.99 L .2 -.99 L .2 -.95 L -.2 -.95 Z')}" fill="#1d1b2e" opacity=".6"/>` +
+                         P('M -.36 -.93 Q 0 -.98 .36 -.93 Q 0 -.88 -.36 -.93 Z', L.hatC);
+  // 顔：全員、係員と同じ半分閉じた目
+  const pupil = (x,y,r) => `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${OL}"/>`;
+  if (L.blush) s += `<ellipse cx="${f(-.17)}" cy="${f(-.69)}" rx="${f(.045)}" ry="${f(.026)}" fill="#ff8fa3" opacity=".55"/><ellipse cx="${f(.17)}" cy="${f(-.69)}" rx="${f(.045)}" ry="${f(.026)}" fill="#ff8fa3" opacity=".55"/>`;
+  s += E(-.09,-.79,.06,.07,W) + E(.09,-.79,.06,.07,W) + pupil(-.09,-.775,.025) + pupil(.09,-.775,.025);
+  s += P('M -.155 -.785 Q -.155 -.865 -.09 -.865 Q -.025 -.865 -.025 -.785 Z', L.skin) + P('M .025 -.785 Q .025 -.865 .09 -.865 Q .155 -.865 .155 -.785 Z', L.skin);
+  if (L.wrinkles) s += SP('M -.165 -.77 L -.2 -.755 M .165 -.77 L .2 -.755', .8);
+  if (L.beard) s += P('M -.21 -.72 Q -.21 -.5 0 -.48 Q .21 -.5 .21 -.72 Q .1 -.62 0 -.62 Q -.1 -.62 -.21 -.72 Z', L.hairC);
+  s += L.lipstick ? `<ellipse cx="0" cy="${f(-.64)}" rx="${f(.034)}" ry="${f(.014)}" fill="#d64550" ${O}/>` : SP(lvl >= 4 ? 'M -.03 -.64 L .03 -.64' : 'M -.05 -.64 L .05 -.64');
+  if (L.mustache) s += P('M -.12 -.67 Q -.06 -.73 0 -.69 Q .06 -.73 .12 -.67 Q .06 -.645 0 -.665 Q -.06 -.645 -.12 -.67 Z', lvl === -1 ? '#3b2a20' : L.hairC);
+  if (L.glasses) s += `<circle cx="${f(-.09)}" cy="${f(-.79)}" r="${f(.082)}" fill="#fff" fill-opacity=".15" ${O}/><circle cx="${f(.09)}" cy="${f(-.79)}" r="${f(.082)}" fill="#fff" fill-opacity=".15" ${O}/>` + SP('M -.01 -.8 L .01 -.8');
+  // 腕（いつも気をつけ）・杖
+  s += arm(-.15,-.22,-.4,-.23,-.25) + arm(.15,.22,-.4,.23,-.25);
+  if (L.cane) s += tube('M .25 -.27 L .31 0', '#8a5a44', .025) + tube('M .25 -.27 Q .25 -.32 .2 -.31', '#8a5a44', .025);
+  // 汗：段階ごとに増えて垂れる
+  if (lvl >= 2){
+    const ds = [[.2,-.93,.05],[-.21,-.9,.045],[.23,-.74,.04],[-.24,-.72,.04],[.05,-.98,.035]].slice(0, [0,0,1,3,5,4][lvl]);
+    s += `<g class="k-drip">${ds.map(([x,y,z]) => drop(x,y,z)).join('')}</g>`;
+  }
+  if (lvl === 5){
+    s += `<g class="k-soul">` + P('M -.08 -1.04 Q -.09 -1.24 0 -1.24 Q .09 -1.24 .08 -1.04 Q .06 -1.01 .04 -1.04 Q .02 -1.01 0 -1.04 Q -.02 -1.01 -.04 -1.04 Q -.06 -1.01 -.08 -1.04 Z', '#fff', 'fill-opacity=".92"') +
+         pupil(-.03,-1.15,.008) + pupil(.03,-1.15,.008) + SP('M -.015 -1.11 L .015 -1.11', .8) + `</g>`;
+  }
+  return s + `</g></g>`;
+}
+function portrait(no, lvl, w, h){
+  const L = lookFor(no), u = .72/w;
+  return `<svg viewBox="-.36 -1.1 .72 ${.72*h/w}" width="${w}" height="${h}" class="still">${kidSVG(L,1,Math.min(lvl,4),u,'p'+no+'_'+w, lvl>=3?.7:0)}</svg>`;
+}
+
+/* ================= 背景・看板・巨大コースター ================= */
+// 100mの子が座れる大きさのコースター。乗り場は地面（x=0が乗車位置）
+const TRACK = 'M -500 0 L 45 0 C 52 0 56 -6 60 -15 L 145 -300 Q 155 -322 167 -300 L 245 -40 Q 257 -8 285 -8 L 330 -8 A 95 95 0 0 0 330 -198 A 95 95 0 0 0 336 -8 L 470 -8 Q 550 -8 650 -200 L 850 -600';
+const S_STATION = 500;
+const tp = $('#trackPath'); tp.setAttribute('d', TRACK);
+const TL = tp.getTotalLength(), STEP = 1, TS = [];
+for (let s = 0; s <= TL; s += STEP){ const p = tp.getPointAtLength(s); TS.push(p.x, p.y); }
+const TN = TS.length/2;
+let S_TOP = 0; { let my = 0; for (let i=0;i<TN;i++){ if (TS[2*i] < 200 && TS[2*i+1] < my){ my = TS[2*i+1]; S_TOP = i*STEP; } } }
+function trackAt(s){
+  const fi = clamp(s/STEP, 0, TN-1.001), i = Math.floor(fi), t = fi - i;
+  const x = TS[2*i] + (TS[2*i+2]-TS[2*i])*t, y = TS[2*i+1] + (TS[2*i+3]-TS[2*i+1])*t;
+  const j = Math.min(i+3, TN-1), k = Math.max(j-6, 0);
+  return { x, y, a: Math.atan2(TS[2*j+1]-TS[2*k+1], TS[2*j]-TS[2*k]) * 180/Math.PI };
+}
+const SUPPORTS = [];
+for (let s = 0; s < TL; s += 60){ const p = trackAt(s); if (p.y < -12 && !(p.x > 238 && p.x < 432) && p.x < 720) SUPPORTS.push([+p.x.toFixed(1), +p.y.toFixed(1)]); }
+const CLOUDS = [[-14,-9,1.6],[22,-26,4],[-30,-62,7],[70,-140,11],[-10,-210,15],[220,-260,20],[420,-420,26]];
+// 看板は乗客の左横に立つ（体に重ならないよう、大きくなるほど左へ下がる）
+const boardXFor = H => -Math.max(.95, .35*H + .45);
+const POLE_DX = .6;          // 看板本体から腕（ポール）までの距離
+
+function bg(V, BX){
+  const { x0, y0, vw, vh, u } = V;
+  const PX = BX + POLE_DX;   // ポール（腕）の位置
+  const BO = (w=2) => `stroke="${OL}" stroke-width="${w}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"`;
+  const twin = (dstr, col, w) => `<path d="${dstr}" fill="none" ${BO(w+3.5)}/><path d="${dstr}" fill="none" stroke="${col}" stroke-width="${w}" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const lab = (x, top, t, hm) => hm/u > 46 ? `<text x="${x}" y="${top-6*u}" font-size="${10.5*u}" text-anchor="middle" font-weight="800" fill="${OL}" stroke="#fff" stroke-width="${3.5*u}" paint-order="stroke" stroke-linejoin="round">${t}</text>` : '';
+  let s = `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#58b6ee"/><stop offset="1" stop-color="#cdeeff"/></linearGradient></defs>`;
+  s += `<rect x="${x0}" y="${y0}" width="${vw}" height="${vh}" fill="url(#sky)"/>`;
+  CLOUDS.forEach(([x,y,c]) => {
+    if (x + 2*c < x0 || x - 2*c > x0+vw || y + c < y0 || y - c > y0+vh) return;
+    const cs = [[x-1.1*c,y,.65*c],[x-.3*c,y-.35*c,.9*c],[x+.7*c,y-.1*c,.75*c],[x+1.35*c,y+.1*c,.5*c]];
+    s += cs.map(([a,b,r]) => `<circle cx="${a}" cy="${b}" r="${r}" fill="#fff" ${BO(4)}/>`).join('');
+    s += cs.map(([a,b,r]) => `<circle cx="${a}" cy="${b}" r="${r}" fill="#fff"/>`).join('');
+  });
+  s += `<rect x="${x0}" y="0" width="${vw}" height="${Math.max(1, y0+vh)}" fill="#8bd16b"/>`;
+  s += `<line x1="${x0}" y1="0" x2="${x0+vw}" y2="0" stroke="#4f9a3c" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
+  // 巨大コースター
+  SUPPORTS.forEach(([x,y]) => { if (x > x0-10 && x < x0+vw+10) s += twin(`M ${x} ${y} L ${x} 0`, '#ffd23f', 3); });
+  s += twin(TRACK, '#e63946', 6);
+  // 身長制限の看板（本体は普通サイズ、腕だけ100mまで伸びている）
+  s += twin(`M ${BX+.42} -.95 Q ${PX} -.95 ${PX} -1.25 L ${PX} -100`, '#e63946', 4);
+  s += `<line x1="${BX-.2}" y1="-.45" x2="${BX-.2}" y2="0" ${BO(3)}/><line x1="${BX+.2}" y1="-.45" x2="${BX+.2}" y2="0" ${BO(3)}/>`;
+  s += `<rect x="${BX-.45}" y="-.5" width=".9" height=".38" rx=".04" fill="#fff" ${BO()}/>`;
+  ['この手より大きい','お客さまは','ご乗車いただきます'].forEach((t,i) => s += `<text x="${BX}" y="${-.4+i*.1}" font-size=".068" text-anchor="middle" font-weight="800" fill="${OL}">${t}</text>`);
+  s += `<rect x="${BX-.42}" y="-1.18" width=".84" height=".64" rx=".14" fill="#e63946" ${BO()}/><rect x="${BX-.42}" y="-.72" width=".84" height=".06" fill="#ffd23f"/>`;
+  s += `<circle cx="${BX-.25}" cy="-.53" r=".08" fill="#2b2d42" ${BO()}/><circle cx="${BX+.25}" cy="-.53" r=".08" fill="#2b2d42" ${BO()}/>`;
+  s += `<ellipse cx="${BX-.14}" cy="-.99" rx=".075" ry=".085" fill="#fff" ${BO()}/><ellipse cx="${BX+.14}" cy="-.99" rx=".075" ry=".085" fill="#fff" ${BO()}/>`;
+  s += `<circle cx="${BX-.14}" cy="-.98" r=".028" fill="${OL}"/><circle cx="${BX+.14}" cy="-.98" r=".028" fill="${OL}"/>`;
+  s += `<path d="M ${BX-.2} -.86 Q ${BX} -.74 ${BX+.2} -.86" fill="none" ${BO(2.4)}/>`;
+  // 目盛り（左端）
+  const steps = [.1,.2,.5,1,2,5,10,20,50,100,200];
+  const st = steps.find(v => v/u >= 46) || 200;
+  s += `<rect x="${x0}" y="${y0}" width="${30*u}" height="${vh}" fill="#fff" opacity=".35"/>`;
+  for (let i = 1; i*st <= -y0; i++){
+    const m = +(i*st).toFixed(2), y = -m, t = m < 1 ? `${Math.round(m*100)}cm` : `${m}m`;
+    s += `<line x1="${x0}" y1="${y}" x2="${x0+7*u}" y2="${y}" stroke="${OL}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+    s += `<text x="${x0+9*u}" y="${y+3.5*u}" font-size="${9.5*u}" font-weight="700" fill="${OL}">${t}</text>`;
+  }
+  return s;
+}
+// 看板の手は子どもより手前に描く（画面上で常に同じ大きさ）
+// 看板の腕と手。乗客より奥に描く。100mを超えた頭は手を押し上げる（腕が上へ曲がる）
+const HAIR_TOP = { bun:1.12, spiky:1.1, hat:1.12, perm:1.07, cap:1.05, baldSides:1.06 };   // 背の高さ=1 のときの頭のてっぺん
+function handSVG(V, BX, headH, headTop){
+  const { x0, y0, vw, vh, u } = V;
+  const pushed = headH >= 100;
+  const PX = BX + POLE_DX;
+  // ふだんは頭の真上。押し上げられたら、頭（と魂）に隠れないよう少し左に寄せて頭に乗せる
+  const HX = pushed ? Math.max(PX, -.1*headH - 32*u) : Math.max(PX, -14*u);
+  const HY = pushed ? -(headTop - .04*headH) - 3*u : -100;   // 頭の丸みの分だけ下げて、髪に軽くめり込ませる
+  const BO = w => `stroke="${OL}" stroke-width="${w}" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"`;
+  const r = Math.min(.08*headH, (HX - PX)/2, (-100 - HY)/2);
+  const arm = HX <= PX ? '' : pushed
+    ? `M ${PX} -100 L ${PX} ${HY + r} Q ${PX} ${HY} ${PX + r} ${HY} L ${HX} ${HY}`   // 腕が頭の横を通って上へ曲がる
+    : `M ${PX} -100 L ${HX} -100`;
+  let s = '';
+  if (arm) s += `<path d="${arm}" fill="none" ${BO(7.5)}/><path d="${arm}" fill="none" stroke="#e63946" stroke-width="4" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`;
+  // 100mの線（押し上げられた後もその場に残る）
+  for (let x = pushed ? Math.max(PX, x0) : HX + 34*u; x < x0 + vw; x += 12*u) s += `<line x1="${x}" y1="-100" x2="${x+6*u}" y2="-100" stroke="#e63946" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  s += `<g transform="translate(${HX} ${HY}) scale(${u})">`;
+  s += `<path d="M -3 -8 L 20 -8 Q 32 -8 32 0 Q 32 8 20 8 L -3 8 Z" fill="#fff" stroke="${OL}" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+  s += `<path d="M 6 -8 Q 7 -16 13 -14 Q 16 -11 14 -8" fill="#fff" stroke="${OL}" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`;
+  s += `<path d="M 12 -2 L 26 -2 M 12 3 L 25 3" stroke="${OL}" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`;
+  s += `</g>`;
+  // 「100m」の札：ふだんは手の横、押し上げられたら頭の右横の線の上
+  const tx = pushed ? Math.max(HX + 36*u, .36*headH) : HX + 36*u;
+  s += `<g transform="translate(${tx} -100) scale(${u})"><rect x="0" y="-21" width="42" height="17" rx="8.5" fill="#e63946" stroke="${OL}" stroke-width="2" vector-effect="non-scaling-stroke"/><text x="21" y="-8.5" font-size="11" text-anchor="middle" font-weight="900" fill="#fff">100m</text></g>`;
+  // 看板本体が豆粒になったら、ポールに縦長の札を下げて「身長制限」と分かるようにする
+  // （乗客の脚と胴の高さに置く。そこなら体の幅が細く、ポールとの間に札が収まる）
+  if (1.2/u < 34){
+    const Hb = Math.max(0, (-BX - .45) / .35), cy = -Math.max(.3*Hb, 40*u);
+    if (-y0 > -cy + 40*u){
+      s += `<g transform="translate(${PX} ${cy}) scale(${u})"><rect x="3" y="-31" width="19" height="62" rx="4" fill="#fff" stroke="#e63946" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
+      ['身','長','制','限'].forEach((c,i) => s += `<text x="12.5" y="${-17 + i*13.5}" font-size="11.5" text-anchor="middle" dominant-baseline="central" font-weight="900" fill="#e63946">${c}</text>`);
+      s += `</g>`;
+    }
+  }
+  return s;
+}
+// 100mの子が座れる大きさの車両（レール上の点が原点）
+function carSVG(c){
+  const BO = w => `stroke="${OL}" stroke-width="${w}" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"`;
+  let s = `<g transform="translate(${c.x} ${c.y}) rotate(${c.a})">`;
+  s += `<path d="M -42 -6 L -44 -40 Q -44 -46 -38 -46 L 34 -46 Q 46 -46 48 -30 L 46 -6 Z" fill="#e63946" ${BO(2.5)}/>`;
+  s += `<rect x="-43.4" y="-24" width="91" height="5" fill="#ffd23f"/>`;
+  s += `<circle cx="-28" cy="-4.5" r="4.5" fill="#2b2d42" ${BO(2)}/><circle cx="28" cy="-4.5" r="4.5" fill="#2b2d42" ${BO(2)}/>`;
+  if (c.shoes) s += `<ellipse cx="-9" cy="-50" rx="8.5" ry="4.2" fill="${c.shoes}" ${BO(2)}/><ellipse cx="9" cy="-50" rx="8.5" ry="4.2" fill="${c.shoes}" ${BO(2)}/>`;
+  const th = (-90 + 75*c.bar) * Math.PI/180, ex = -8 + Math.cos(th)*30, ey = -46 + Math.sin(th)*30;
+  s += `<path d="M -8 -46 L ${ex} ${ey}" fill="none" ${BO(7)}/><path d="M -8 -46 L ${ex} ${ey}" fill="none" stroke="#c9c9d6" stroke-width="4" vector-effect="non-scaling-stroke" stroke-linecap="round"/>`;
+  return s + `</g>`;
+}
+
+/* ================= カメラと描画 ================= */
+const stage = $('#stage'), svg = $('#scene');
+let dispH = height(cur()), tween = null, ride = null, raf = 0;
+function viewFor(hm, lvl, px){
+  const k = px / Math.max(60, .9*px - 64);
+  const cap = 100 * px / Math.max(60, .9*px - 104);
+  const eff = hm * (lvl >= 5 ? 1.28 : 1.13);
+  return Math.max(eff*k, 3.4, hm >= 80 ? cap : 0);
+}
+// 縦は乗客が収まるように、横は「看板・乗客・係員」が目盛りに重ならず収まるように決める
+function camNormal(H, lvl){
+  const W = stage.clientWidth || 375, Hp = stage.clientHeight || 400;
+  const L = boardXFor(H) - .55, R = staffXFor(H) + .5;
+  const vh = Math.max(viewFor(H, lvl, Hp), (R - L) / (1 - 46/W) * Hp / W);
+  const vw = vh * W / Hp, u = vh / Hp;
+  const lo = (36*u - L) / vw, hi = (vw - R - 10*u) / vw;
+  const px = Math.max(lo, Math.min(hi, lerp(.58, .4, clamp(H/40, 0, 1))));
+  return { fx:0, fy:0, px, py:.9, vh };
+}
+function viewOf(c, W, Hp){ const vh = c.vh, vw = vh*W/Hp; return { x0:c.fx - c.px*vw, y0:c.fy - c.py*vh, vw, vh, u:vh/Hp }; }
+const lerp = (a,b,t) => a + (b-a)*t;
+const lerpCam = (A,B,t) => ({ fx:lerp(A.fx,B.fx,t), fy:lerp(A.fy,B.fy,t), px:lerp(A.px,B.px,t), py:lerp(A.py,B.py,t), vh:Math.exp(lerp(Math.log(A.vh), Math.log(B.vh), t)) });
+const ease = t => t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+const easeOut = t => 1-Math.pow(1-t,3);
+const easeIn = t => t*t*t;
+const easeBack = t => { const c1 = 1.4, c3 = c1+1; return 1 + c3*Math.pow(t-1,3) + c1*Math.pow(t-1,2); };
+const staffXFor = H => .3*H + .9;     // 係員はいつも足もとに立っている
+
+function normalFrame(){
+  const k = cur(), cm = Math.max(0, dispH), H = cm/100, lvl = fear(cm);
+  return { cam:camNormal(H, lvl), staffX:staffXFor(H), boardX:boardXFor(H), handH:H, tape:true, car:null, carFront:false,
+           kids:[{ L:lookFor(k.no), H, lvl, tr:'', id:'k'+k.no, pale:paleOf(cm), puddle:puddleOf(cm), label:true, no:k.no }] };
+}
+function render(F){
+  const W = stage.clientWidth, Hp = stage.clientHeight;
+  if (!W || !Hp) return;
+  const V = viewOf(F.cam, W, Hp), u = V.u;
+  svg.setAttribute('viewBox', `${V.x0} ${V.y0} ${V.vw} ${V.vh}`);
+  let s = bg(V, F.boardX);
+  const hk = F.kids[0], hH = F.handH || 0;
+  s += handSVG(V, F.boardX, hH, hk ? hH * (HAIR_TOP[hk.L.hair] || 1.02) : hH);   // 看板の手は乗客・車両より奥
+  if (F.car && !F.carFront) s += carSVG(F.car);
+  F.kids.forEach(k => {
+    if (k.puddle > 0){
+      const rx = k.H * (.12 + .5*k.puddle);
+      s += `<ellipse cx="${k.H*.02}" cy="0" rx="${rx}" ry="${Math.max(rx*.09, 2*u)}" fill="#8fd3ff" stroke="${OL}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+    }
+    s += `<g transform="${k.tr}">${kidSVG(k.L, k.H, k.lvl, u, k.id, k.pale)}`;
+    if (k.label && k.H/u < 18) s += `<text x="0" y="${-k.H*1.1-7*u}" font-size="${12*u}" text-anchor="middle" font-weight="900" fill="${OL}" stroke="#fff" stroke-width="${3.5*u}" paint-order="stroke" stroke-linejoin="round">↓ ${k.no}人目</text>`;
+    s += `</g>`;
+  });
+  if (F.car && F.carFront) s += carSVG(F.car);
+  // 係員（普通サイズ・メジャーで足もとだけ測る）
+  s += `<g transform="translate(${F.staffX} 0)">`;
+  if (F.tape) s += `<path d="M -.42 0 L -.42 -1.3" stroke="${OL}" stroke-width="4.5" vector-effect="non-scaling-stroke"/><path d="M -.42 0 L -.42 -1.3" stroke="#ffd23f" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
+  s += kidSVG(STAFF, 1.7, -1, u, 'st', 0) + `</g>`;
+  svg.innerHTML = s;
+  $('#limitHint').style.display = (!ride && V.y0 > -100) ? 'block' : 'none';
+  // 係員の頭の位置（吹き出し用）と、主役の頭の上（+¥表示用）
+  staffPt = { x:(F.staffX - V.x0)/u, y:(-1.85 - V.y0)/u };
+  placeBubble();
+  const k0 = F.kids[0];
+  if (!ride && k0){
+    const pops = $('#pops');
+    pops.style.setProperty('--px', ((0 - V.x0)/u) + 'px');
+    pops.style.setProperty('--py', Math.max(30, (-k0.H*1.02 - V.y0)/u - 34) + 'px');
+  }
+}
+function frame(now){
+  raf = 0;
+  if (ride){
+    const t = now - ride.t0;
+    if (t >= RIDE_END){ finishRide(); render(normalFrame()); return; }
+    render(rideFrame(t));
+    raf = requestAnimationFrame(frame);
+    return;
+  }
+  if (tween){
+    const p = Math.min(1, (now - tween.t0)/tween.dur);
+    dispH = tween.from + (tween.to - tween.from) * easeBack(p);
+    if (p >= 1){ dispH = tween.to; tween = null; }
+  }
+  render(normalFrame());
+  if (tween) raf = requestAnimationFrame(frame);
+}
+const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+window.addEventListener('resize', kick);
+if (window.ResizeObserver) new ResizeObserver(kick).observe(stage);
+function growTo(cm){ tween = { from:dispH, to:cm, t0:performance.now(), dur:900 }; kick(); }
+function pop(text, neg){
+  const el = document.createElement('div');
+  el.className = 'popf' + (neg ? ' neg' : ''); el.textContent = text;
+  $('#pops').appendChild(el); setTimeout(() => el.remove(), 1400);
+}
+
+/* ================= 乗車シーン（無音・淡々と） ================= */
+const RIDE_END = 13600;
+function rideFrame(t){
+  const R = ride, H = R.h/100, Hn = R.newH/100;
+  const W = stage.clientWidth, Hp = stage.clientHeight;
+  const ph = (a,b) => clamp((t-a)/(b-a), 0, 1);
+  const N0 = camNormal(H, 5), N1 = camNormal(Hn, fear(R.newH));
+  const wvh = 520, wvw = wvh*W/Hp;
+  const follow = x => ({ fx:clamp(x + 40, -60 + .5*wvw, 440), fy:-190, px:.5, py:.5, vh:wvh });
+
+  // 車両の位置
+  let s = null, bar = 0, shoes = null;
+  if (t < 1100) s = S_STATION - 170 + 170*easeOut(ph(0,1100));
+  else if (t < 2900) s = S_STATION;
+  else if (t < 5200) s = S_STATION + (S_TOP - S_STATION)*ph(2900,5200);
+  else if (t < 5700) s = S_TOP;
+  else if (t < 7000) s = S_TOP + (TL - S_TOP)*easeIn(ph(5700,7000));
+  else if (t >= 9000 && t < 10200) s = S_STATION - 170 + 170*easeOut(ph(9000,10200));
+  else if (t >= 10200 && t < 11000) s = S_STATION;
+  else if (t >= 11000 && t < 11800) s = S_STATION - 200*easeIn(ph(11000,11800));
+  if (t >= 1700 && t < 7000) bar = ease(ph(1700,2300));
+  if (t >= 9000 && t < 11000) shoes = lookFor(R.no).shoe;
+  const P = s === null ? null : trackAt(s);
+
+  // カメラ
+  let cam;
+  if (t < 2300) cam = N0;
+  else if (t < 2900) cam = lerpCam(N0, follow(0), ease(ph(2300,2900)));
+  else if (t < 7000) cam = follow(P.x);
+  else if (t < 8500) cam = follow(9999);
+  else if (t < 9000) cam = lerpCam(follow(9999), N0, ease(ph(8500,9000)));
+  else if (t < 11800) cam = N0;
+  else if (t < 12400) cam = lerpCam(N0, N1, ease(ph(11800,12400)));
+  else cam = N1;
+
+  const F = { cam, staffX:staffXFor(t < 11800 ? H : Hn), boardX:boardXFor(t < 11800 ? H : Hn), handH:t < 1100 ? H : 0, tape:false, car:null, carFront:t >= 1700 && t < 7000, kids:[] };
+  if (P) F.car = { x:P.x, y:P.y, a:P.a, bar, shoes };
+
+  // 乗る子
+  if (t < 7000){
+    let tr;
+    if (t < 1100) tr = '';
+    else if (t < 1700){ const p = ph(1100,1700); tr = `translate(0 ${-Math.sin(p*Math.PI)*.18*H - 6*p})`; }
+    else tr = `translate(${P.x} ${P.y}) rotate(${P.a}) translate(0 -6)`;
+    F.kids.push({ L:lookFor(R.no), H, lvl:5, tr, id:'r'+R.no, pale:1, puddle: t < 1100 ? 1 : 0, label:false });
+  }
+  // 次の子
+  if (t >= 12400){
+    const p = easeOut(ph(12400,13400)), V = viewOf(N1, W, Hp);
+    const x = (V.x0 - .4*Hn - 1) * (1-p), bob = -Math.abs(Math.sin(t/90)) * .04*Hn * (1-p);
+    F.kids.push({ L:lookFor(R.no+1), H:Hn, lvl:fear(R.newH), tr:`translate(${x} ${bob})`, id:'n'+(R.no+1), pale:paleOf(R.newH), puddle:puddleOf(R.newH), label:p > .95, no:R.no+1 });
+  }
+  // 吹き出し
+  const no = R.no;
+  if (t < 1100) setBubble('係員', '確認しました。ご乗車ください。', true);
+  else if (t < 2900) setBubble('係員', '安全バーを下ろします。', true);
+  else if (t < 11000) setBubble('', '');
+  else if (t < 11800) setBubble('係員', 'お忘れ物を回収しました。', true);
+  else if (t < 12400) setBubble('係員', '次の方どうぞ。', true);
+  else setBubble('', '');
+  return F;
+}
+stage.addEventListener('click', e => {
+  if (ride && !e.target.closest('#pushBox')) ride.t0 = performance.now() - RIDE_END;
+});
+function finishRide(){
+  ride = null;
+  dispH = height(cur());
+  $('#growBtn').disabled = false;
+  $('#skip').hidden = true;
+  renderUI();
+  setTimeout(kidBubble, 1400);
+}
+
+/* ================= 数字の段 ================= */
+function renderUI(){
+  const k = cur(), h = height(k), sp = spent(k);
+  const days = daysBetween(k.start, Date.now()) + 1;
+  $('#kidNo').textContent = `${k.no}人目`;
+  $('#face').innerHTML = portrait(k.no, Math.min(fear(h), 4), 28, 24);
+  $('#dayInfo').textContent = `入場 ${md(k.start)}・${days}日目`;
+  $('#used').textContent = yen(h);
+  $('#barFill').style.width = Math.min(100, h/LIMIT*100) + '%';
+  const rest = $('#rest');
+  if (h < LIMIT){ $('#restLbl').textContent = '残り'; rest.textContent = yen(LIMIT-h); rest.classList.remove('over'); }
+  else { $('#restLbl').textContent = '超過（次の人へ繰越）'; rest.textContent = yen(h-LIMIT); rest.classList.add('over'); }
+  const avg = sp / days;
+  $('#spentInfo').innerHTML = `<b>${k.entries.length}食</b>` + (k.carry ? `・繰越 ${yen(k.carry)}` : '');
+  // 入場から3日たつまでは平均も予測もぶれるので出さない
+  const steady = days >= 3 && k.entries.length > 0;
+  $('#avg').innerHTML = `1日平均 <b>${steady ? yen(avg) : '—'}</b>`;
+  let pred;
+  if (h >= LIMIT) pred = '<b>1万円を受け取る</b>';
+  else if (steady && avg > 0) pred = `次の1万円 <b>${md(Date.now() + Math.ceil((LIMIT-h)/avg)*864e5)}頃</b>`;
+  else pred = '次の1万円 <b>—</b>';
+  $('#pred').innerHTML = pred;
+  $('#pushBox').hidden = !(h >= LIMIT) || !!ride;
+  renderChips();
+  placeBubble();
+}
+function renderChips(){
+  const all = S.kids.flatMap(k => k.entries).sort((a,b) => b.ts-a.ts).slice(0,40);
+  const cnt = new Map();
+  all.forEach(e => cnt.set(e.amount, (cnt.get(e.amount)||0) + 1));
+  // よく使う5つを選び、並びは金額の小さい順で固定（使うたびに位置が動かないように）
+  const top = [...cnt.entries()].sort((a,b) => b[1]-a[1] || b[0]-a[0]).slice(0,5).map(x => x[0]).sort((a,b) => a-b);
+  const list = top.length ? top : [500, 600, 700, 800, 1000];
+  $('#chips').innerHTML = list.map(a => `<button type="button" class="chip" data-a="${a}">${yen(a)}</button>`).join('');
+}
+
+/* ================= 入力 ================= */
+const amtEl = $('#amt'), memoEl = $('#memo'), dateEl = $('#date');
+const resetDate = () => { dateEl.value = dayKey(Date.now()); };
+resetDate();
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !ride){ resetDate(); renderUI(); } });
+// 入力欄は 7,000 のようにカンマ区切りで見せる
+const fmtAmt = v => { const n = String(v).replace(/[^0-9]/g,'').replace(/^0+/, '').slice(0,6); return n ? Number(n).toLocaleString('ja-JP') : ''; };
+$('#chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) amtEl.value = fmtAmt(b.dataset.a); });
+amtEl.addEventListener('input', () => { amtEl.value = fmtAmt(amtEl.value); });
+
+$('#entry').addEventListener('submit', async e => {
+  e.preventDefault();
+  if (ride) return;
+  const a = parseInt(amtEl.value.replace(/[^0-9]/g,''), 10);
+  if (!a || a <= 0){
+    const box = amtEl.parentElement; box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+    return;
+  }
+  if (a >= 5000 && !(await ask(`${yen(a)} で合っていますか？`, '保存'))) return;
+  const k = cur();
+  k.entries.push({ id:uid(), amount:a, memo:memoEl.value.trim(), date:dateEl.value || dayKey(Date.now()), ts:Date.now() });
+  save();
+  pop(`+${yen(a)}`);
+  growTo(height(k));
+  amtEl.value = ''; memoEl.value = ''; resetDate();
+  amtEl.blur(); memoEl.blur();
+  renderUI();
+  const hh = height(k);
+  setBubble('係員', `${yen(a)}、承りました。` + (hh >= LIMIT ? 'ご乗車の準備ができました。' : `残り ${yen(LIMIT-hh)} です。` + (LIMIT-hh <= 1500 ? 'まもなくご乗車です。' : '')), true);
+});
+
+$('#rideBtn').addEventListener('click', async () => {
+  const k = cur(), h = height(k);
+  if (h < LIMIT || ride) return;
+  if (!(await ask(`1万円を受け取りましたか？\n${k.no}人目が発車します。`, '発車')) || ride || height(cur()) < LIMIT) return;
+  tween = null; dispH = h;
+  ride = { t0:performance.now(), h, no:k.no, newH:h - LIMIT };
+  k.rideAt = Date.now();
+  S.kids.push(newKid(k.no + 1, h - LIMIT));
+  save();
+  $('#pushBox').hidden = true;
+  $('#growBtn').disabled = true;
+  $('#skip').hidden = false;
+  renderUI();   // 数字はボタンを押した時点で次の人へ切り替える
+  kick();
+});
+
+/* ================= シート ================= */
+const sheet = $('#sheet');
+function openSheet(kind){
+  $('#sheetTitle').textContent = { log:'今期の記録', ledger:'乗車記録', settings:'設定' }[kind];
+  $('#sheetBody').innerHTML = { log:logHTML, ledger:ledgerHTML, settings:settingsHTML }[kind]();
+  sheet.hidden = false;
+}
+const closeSheet = () => { sheet.hidden = true; };
+document.querySelectorAll('[data-sheet]').forEach(b => b.addEventListener('click', () => openSheet(b.dataset.sheet)));
+$('#sheetClose').addEventListener('click', closeSheet);
+sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
+
+function logHTML(){
+  const k = cur();
+  const es = [...k.entries].sort((a,b) => b.date.localeCompare(a.date) || b.ts-a.ts);
+  let s = `<div class="sum">${k.no}人目（${md(k.start)} 入場）<br>今期 <b>${yen(spent(k))}</b>・${es.length}食` +
+          (k.carry ? `・前の人からの繰越 <b>${yen(k.carry)}</b>` : '') + `<br>使用額 <b>${yen(height(k))}</b>・残り <b>${yen(Math.max(0, LIMIT-height(k)))}</b></div>`;
+  if (!es.length) return s + `<div class="empty">まだ何も食べていません。</div>`;
+  return s + es.map(e => `<div class="item"><span class="d">${mdw(e.date)}</span><span class="a">${yen(e.amount)}</span>` +
+    `<span class="m">${esc(e.memo || '')}</span><button class="x" data-del="${e.id}">取消</button></div>`).join('');
+}
+function ledgerHTML(){
+  const done = S.kids.filter(k => k.rideAt).reverse();
+  if (!done.length) return `<div class="empty">まだ誰も乗車していません。</div>`;
+  let s = `<div class="sum">これまでに <b>${done.length}人</b> が乗車しました。戻ってきたのは靴だけです。</div>`;
+  return s + done.map(k => {
+    const sp = spent(k), h = height(k);
+    const top = k.entries.reduce((m,e) => (!m || e.amount > m.amount) ? e : m, null);
+    const days = daysBetween(k.start, k.rideAt) + 1;
+    return `<div class="card"><div class="pic">${portrait(k.no, 3, 64, 54)}</div><div><div class="no">${k.no}人目 <small style="font-weight:600;color:var(--muted);letter-spacing:0">${AGE_NAME[lookFor(k.no).age]}</small></div><dl>
+      <dt>期間</dt><dd>${md(k.start)} → ${md(k.rideAt)}（${days}日）</dd>
+      <dt>食事</dt><dd>${k.entries.length}食・${yen(sp)}${k.carry ? `（前の人から ${yen(k.carry)}）` : ''}</dd>
+      <dt>1日平均</dt><dd>${yen(sp/days)}</dd>
+      <dt>最高額</dt><dd>${top ? `${yen(top.amount)}${top.memo ? '（' + esc(top.memo) + '）' : ''}` : '—'}</dd>
+      <dt>超過</dt><dd>${h > LIMIT ? `${yen(h-LIMIT)} → ${k.no+1}人目へ繰越` : 'なし'}</dd>
+      <dt>行き先</dt><dd>不明（靴のみ回収）</dd>
+    </dl></div></div>`;
+  }).join('');
+}
+function settingsHTML(){
+  const canUndo = S.kids.length > 1 && cur().entries.length === 0;
+  return `<p class="note">記録はこのスマホのこのブラウザの中だけに保存されています。機種変更やデータ消去に備えて、ときどき書き出してください。</p>
+  <button class="btn" data-act="export">バックアップを書き出す（JSON）<small>あとで「読み込む」で復元できます</small></button>
+  <button class="btn" data-act="copy">バックアップをコピー<small>メモアプリなどに貼り付けて保管</small></button>
+  <button class="btn" data-act="csv">CSVで書き出す<small>表計算アプリ用（人目・日付・金額・メモ）</small></button>
+  <button class="btn" data-act="import">バックアップを読み込む<small>今の記録は置き換わります</small></button>
+  ${canUndo ? `<button class="btn" data-act="undoRide">直前の乗車を取り消す<small>${cur().no - 1}人目を列に戻します</small></button>` : ''}
+  <button class="btn danger" data-act="reset">すべての記録を消す</button>`;
+}
+const backupText = () => JSON.stringify(S);
+function download(name, text, type){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+$('#sheetBody').addEventListener('click', async e => {
+  const del = e.target.closest('[data-del]');
+  if (del){
+    const k = cur(), i = k.entries.findIndex(x => x.id === del.dataset.del);
+    if (i < 0) return;
+    const en = k.entries[i];
+    if (!(await ask(`${mdw(en.date)} ${yen(en.amount)} の記録を取り消しますか？`, '取り消す', { warn:true }))) return;
+    k.entries.splice(i,1); save();
+    pop(`−${fmtH(en.amount)}`, true);
+    growTo(height(k)); renderUI(); openSheet('log');
+    setBubble('係員', `${yen(en.amount)}を取り消しました。残り ${yen(Math.max(0, LIMIT-height(k)))} です。`, true);
+    return;
+  }
+  const act = e.target.closest('[data-act]'); if (!act) return;
+  const today = dayKey(Date.now()).replace(/-/g,'');
+  switch (act.dataset.act){
+    case 'export': download(`shincho-seigen-${today}.json`, backupText(), 'application/json'); break;
+    case 'copy':
+      try{ await navigator.clipboard.writeText(backupText()); notify('コピーしました。'); }
+      catch(err){ notify('コピーできませんでした。「書き出す」を使ってください。'); }
+      break;
+    case 'csv': {
+      const q = v => `"${String(v).replace(/"/g,'""')}"`;
+      const rows = ['人目,日付,金額,メモ'];
+      S.kids.forEach(k => k.entries.forEach(en => rows.push([k.no, en.date, en.amount, q(en.memo||'')].join(','))));
+      download(`shincho-seigen-${today}.csv`, '﻿' + rows.join('\n'), 'text/csv'); break;
+    }
+    case 'import': $('#importFile').click(); break;
+    case 'undoRide': {
+      const prev = S.kids[S.kids.length-2];
+      if (!(await ask(`${prev.no}人目の乗車を取り消して、列に戻しますか？`, '戻す'))) return;
+      S.kids.pop(); prev.rideAt = null; save();
+      dispH = height(prev); kick(); renderUI(); closeSheet();
+      setBubble('係員', `${prev.no}人目が戻ってきました。`, true);
+      break;
+    }
+    case 'reset':
+      if (!(await ask('すべての記録を消します。元に戻せません。よろしいですか？', '消す', { warn:true }))) return;
+      if (!(await ask('本当に消しますか？', '本当に消す', { warn:true }))) return;
+      S = { v:1, kids:[newKid(1,0)] }; save();
+      dispH = 0; kick(); renderUI(); closeSheet(); kidBubble();
+      break;
+  }
+});
+$('#importFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try{
+    const data = JSON.parse(await f.text());
+    if (!data || !Array.isArray(data.kids) || !data.kids.length || !data.kids.every(k => Array.isArray(k.entries) && typeof k.no === 'number')) throw 0;
+    if (!(await ask(`1〜${data.kids[data.kids.length-1].no}人目の記録を読み込みます。今の記録は置き換わります。`, '読み込む'))) return;
+    S = data; save();
+    dispH = height(cur()); kick(); renderUI(); closeSheet(); kidBubble();
+  }catch(err){ notify('読み込めませんでした。バックアップのファイルか確認してください。'); }
+});
+
+/* ================= 開始 ================= */
+renderUI();
+kidBubble();
+kick();
+})();
+</script>
+</body>
+</html>
